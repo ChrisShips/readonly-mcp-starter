@@ -1,0 +1,33 @@
+{
+  "name": "readonly-mcp-starter",
+  "version": "0.1.0",
+  "description": "A starter for MCP servers that are read-only by default, with tenant isolation, per-role tools, and human confirmation before writes.",
+  "license": "Apache-2.0",
+  "author": "Wenchao Gou",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "esbuild src/example/stdio.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/stdio.mjs --log-level=warning",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && vitest run",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "new-key": "node scripts/new-key.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
+  }
+}

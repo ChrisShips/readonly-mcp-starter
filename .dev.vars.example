@@ -1,0 +1,12 @@
+# Copy to .dev.vars for `npm run dev`. Demo values only: they work against the
+# built-in fake helpdesk and nothing else. Make real keys with `npm run new-key`.
+#
+# Demo MCP keys (send as "Authorization: Bearer <key>"):
+#   mcp_demo_alpha_viewer   tenant alpha, read tools only
+#   mcp_demo_alpha_editor   tenant alpha, read tools + update_ticket_status
+#   mcp_demo_beta_viewer    tenant beta, read tools only
+#   mcp_demo_beta_editor    tenant beta, read tools + update_ticket_status
+MCP_API_KEYS='[{"id":"alpha-viewer","sha256":"7b29d7a2d2ea0d41ca8fda02c88b0c59f177a8ce0ad06c8c3a48ee4d6257bb6f","tenant":"alpha","role":"viewer"},{"id":"alpha-editor","sha256":"f3fb625db9b399a39c3036ef4fe0477e1ebf62f8ee9fc7effc6bc29a98ded7c8","tenant":"alpha","role":"editor"},{"id":"beta-viewer","sha256":"7b2176c71aa3e0775e0d26b88dc416afa51063b4e0877c90bfb862a825a477c6","tenant":"beta","role":"viewer"},{"id":"beta-editor","sha256":"c0ef471bd7bb8fb8f6f6cf14481c82e51def1c9d3f027ef5ec12fb8aebf94ff2","tenant":"beta","role":"editor"}]'
+UPSTREAM_KEYS='{"alpha":{"read":"hd_demo_alpha_read","write":"hd_demo_alpha_write"},"beta":{"read":"hd_demo_beta_read","write":"hd_demo_beta_write"}}'
+CONFIRMATION_KEY='dev-only-confirmation-key-change-me-0123456789'
+ALLOWED_HOSTS='localhost,127.0.0.1'

@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "readonly-mcp-starter",
+  "main": "src/example/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true }
+  // Secrets (set with `wrangler secret put NAME`, never in this file):
+  //   MCP_API_KEYS, UPSTREAM_KEYS, CONFIRMATION_KEY
+  // Plain setting: ALLOWED_HOSTS, the hostname clients use, such as "mcp.example.com".
+}
