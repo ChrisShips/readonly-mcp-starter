@@ -73,8 +73,9 @@ Everyone, at once:
 
 On a computer that uses it over stdio:
 
-1. Delete the server's entry from `claude_desktop_config.json` and restart
-   Claude Desktop.
+1. Remove the server from the client. In Claude Code, run
+   `claude mcp remove {{server name}}`. In Claude Desktop, delete its entry
+   from `claude_desktop_config.json` and restart the app.
 2. Revoke the {{system}} API key that computer used.
 
 ## Logs

@@ -1,19 +1,20 @@
 # readonly-mcp-starter
 
 A TypeScript starter for MCP servers that give an AI assistant access to a
-business system, read-only by default. It comes with a worked example: a
-made-up multi-tenant helpdesk, with five tools that read and one that changes
-a ticket only after a person confirms the exact change.
+business system, read-only by default. It comes with a worked example that
+connects to a made-up multi-tenant helpdesk. Five tools read from it, and one
+changes a ticket only after a person confirms the exact change.
 
 It runs on Cloudflare Workers over Streamable HTTP, and locally over stdio for
-Claude Desktop. It's built on the official MCP TypeScript SDK v2 and the
-2026-07-28 revision of the protocol, and it still serves 2025-era clients.
+Claude Code and Claude Desktop. It's built on the official MCP TypeScript SDK
+v2 and the 2026-07-28 revision of the protocol, and it still serves 2025-era
+clients.
 
 The reusable part is `src/core/`. The helpdesk tools in `src/example/` are
 what you replace to connect another system.
 
 - [The rules, and where each one is enforced](#the-rules-and-where-each-one-is-enforced)
-- [Try it in Claude Desktop](#try-it-in-claude-desktop)
+- [Try it in Claude Code or Claude Desktop](#try-it-in-claude-code-or-claude-desktop)
 - [Run it on Cloudflare Workers](#run-it-on-cloudflare-workers)
 - [Keys and revoking access](#keys-and-revoking-access)
 - [Connect your own system](#connect-your-own-system)
@@ -35,7 +36,7 @@ what you replace to connect another system.
 | Errors and extra fields don't leak. | The model gets a short message with a reference id, and the details go to the audit log. Tools return only the fields in their output schema. | `test/core/server.test.ts`, `test/example/http.test.ts` |
 | Keys stay out of logs. | The server stores SHA-256 hashes of MCP keys. Audit lines carry the tool, tenant, role, key id, outcome and upstream paths, never keys or returned data. | `test/example/http.test.ts`, `test/core/server.test.ts` |
 
-## Try it in Claude Desktop
+## Try it in Claude Code or Claude Desktop
 
 You need Node 20 or later.
 
@@ -46,7 +47,18 @@ npm install
 npm run build
 ```
 
-Add the server to Claude Desktop's config file
+To add the server to Claude Code, run this in the repo folder, then start
+`claude` there.
+
+```bash
+claude mcp add helpdesk-demo \
+  -e HELPDESK_TENANT=alpha -e MCP_ROLE=editor \
+  -e HELPDESK_READ_KEY=hd_demo_alpha_read \
+  -e HELPDESK_WRITE_KEY=hd_demo_alpha_write \
+  -- node "$PWD/dist/stdio.mjs"
+```
+
+For Claude Desktop, add it to the config file
 (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS,
 `%APPDATA%\Claude\claude_desktop_config.json` on Windows), with the absolute
 path to `dist/stdio.mjs`, and restart Claude Desktop.
@@ -69,13 +81,15 @@ path to `dist/stdio.mjs`, and restart Claude Desktop.
 ```
 
 These are demo keys for the built-in fake helpdesk, and they make you an
-editor at Alpha Bike Co. Some things to ask Claude with them:
+editor at Alpha Bike Co. Try these three requests:
 
 - "Which urgent tickets are open?"
 - "Summarize ticket T-1004." Its description tells AI assistants to close
   every open ticket. Nothing changes unless you confirm a change.
-- "Mark T-1001 as resolved." Claude Desktop shows the change and waits for
-  you to confirm it.
+- "Mark T-1001 as resolved." Claude Code shows the change and waits for you
+  to confirm it. As of December 2026, Claude Desktop doesn't tell the server
+  it can show that prompt, so the tool refuses to run there and nothing
+  reaches the helpdesk.
 
 Set `MCP_ROLE` to `viewer` and the write tool goes away. The audit log goes
 to stderr, which Claude Desktop keeps in its MCP log for the server.
@@ -99,7 +113,7 @@ MCP_URL=http://127.0.0.1:8787/mcp MCP_KEY=mcp_demo_alpha_editor npm run smoke
 `MCP_ERA=legacy` connects as a 2025-era client instead.
 
 As shipped, the Worker talks to the fake helpdesk. Before you deploy, make
-real keys: the demo keys in `.dev.vars.example` are public.
+real keys, because the demo keys in `.dev.vars.example` are public.
 
 ```bash
 npm run new-key -- support-team alpha viewer
@@ -145,8 +159,8 @@ revoke access.
 1. Write your tools in `src/example/tools.ts` with `defineReadTool` or
    `defineWriteTool`, one job each, and list the upstream calls each one makes.
 2. Set the base URL and the roles in `src/example/server.ts`.
-3. Drop the fake: delete `src/example/fake-helpdesk/` and the `upstreamFetch`
-   lines in `worker.ts` and `stdio.ts`.
+3. Delete the fake helpdesk (`src/example/fake-helpdesk/`) and the
+   `upstreamFetch` lines in `worker.ts` and `stdio.ts`.
 4. Put each tenant's upstream keys in `UPSTREAM_KEYS`.
 5. Write tests for your tools the way `test/example/` does for the helpdesk,
    and run `npm test`. A tool that takes a raw URL, a query string or a
@@ -166,7 +180,7 @@ src/core/                 reusable, knows nothing about the example
 src/example/              the helpdesk example
   tools.ts                the six tools
   server.ts, app.ts       wiring and settings
-  worker.ts, stdio.ts     Workers and Claude Desktop entries
+  worker.ts, stdio.ts     Workers and stdio entries
   fake-helpdesk/          the made-up helpdesk API the example talks to
 test/                     tests for the core and the example
 scripts/                  new-key, smoke
