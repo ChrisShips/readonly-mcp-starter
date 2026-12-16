@@ -10,12 +10,18 @@ Claude Code and Claude Desktop. It's built on the official MCP TypeScript SDK
 v2 and the 2026-07-28 revision of the protocol, and it still serves 2025-era
 clients.
 
+People can also sign in with their own account in the system it connects to.
+Then Claude and ChatGPT connect without a shared key, and each person reaches
+only what their own account can.
+
 The reusable part is `src/core/`. The helpdesk tools in `src/example/` are
 what you replace to connect another system.
 
 - [The rules, and where each one is enforced](#the-rules-and-where-each-one-is-enforced)
 - [Try it in Claude Code or Claude Desktop](#try-it-in-claude-code-or-claude-desktop)
 - [Run it on Cloudflare Workers](#run-it-on-cloudflare-workers)
+- [Let each person sign in](#let-each-person-sign-in)
+- [Connect from Claude and ChatGPT](#connect-from-claude-and-chatgpt)
 - [Keys and revoking access](#keys-and-revoking-access)
 - [Connect your own system](#connect-your-own-system)
 - [Layout](#layout)
@@ -31,10 +37,12 @@ what you replace to connect another system.
 | Reads use the upstream system's read-only key. | Read tools get a client that holds the tenant's read key. Only the confirmed step of a write tool gets the write key, and only for the `editor` role. | `test/example/tenant-isolation.test.ts`, `test/example/confirmation.test.ts` |
 | No catch-all tools. | Every input schema is checked when the tool is defined. Fields like `url`, `sql`, `path`, `method` or `tenant_id` are refused, strings need an enum, a pattern or a length limit, and numbers need bounds. | `test/core/schema-guard.test.ts`, `test/core/server.test.ts` |
 | Each tool calls only what it declares. | The upstream client checks the method, the path template and every path parameter. It keeps requests on one origin, doesn't follow redirects, and stops at 1 MiB or 10 seconds. | `test/core/upstream.test.ts`, `test/example/outbound.test.ts` |
-| Each key sees one tenant. | An MCP key maps to one tenant and one role, and no tool takes a tenant as input. Every record that comes back is checked against the caller's tenant, and one mismatch fails the whole call. | `test/example/tenant-isolation.test.ts` |
+| Each caller sees one tenant. | An MCP key maps to one tenant and one role. A signed-in person gets the tenant and role of their own upstream account. No tool takes a tenant as input, and every record that comes back is checked against the caller's tenant. One mismatch fails the whole call. | `test/example/tenant-isolation.test.ts`, `test/example/oauth.test.ts` |
+| A signed-in person acts as themselves. | Tools call the upstream system with that person's own token, never a shared key. Their upstream role decides whether they get the write tool. Their upstream tokens stay on the server. | `test/example/oauth.test.ts` |
+| Sign-in follows the MCP authorization spec. | Clients must use PKCE with S256. Redirect URIs must match the allowlist exactly, tokens only work on this server, and every redirect back carries `iss`. Refresh tokens change on every use, and reusing an old one ends the connection. The consent page names the app and where it sends you, and other sites can't frame it or post to it. | `test/example/oauth.test.ts`, `test/core/oauth.test.ts` |
 | A person confirms before data changes. | A write tool first returns a confirmation request (MCP elicitation) that states the change. The change runs only on a retry that carries a yes and a signed record of the same input, from the same key, within 10 minutes. | `test/example/confirmation.test.ts`, `test/example/stdio.test.ts` |
 | Errors and extra fields don't leak. | The model gets a short message with a reference id, and the details go to the audit log. Tools return only the fields in their output schema. | `test/core/server.test.ts`, `test/example/http.test.ts` |
-| Keys stay out of logs. | The server stores SHA-256 hashes of MCP keys. Audit lines carry the tool, tenant, role, key id, outcome and upstream paths, never keys or returned data. | `test/example/http.test.ts`, `test/core/server.test.ts` |
+| Keys and tokens stay out of logs. | The server stores SHA-256 hashes of MCP keys. Audit lines carry the tool, tenant, role, key id, the signed-in person's upstream id, outcome and upstream paths, never keys, tokens or returned data. | `test/example/http.test.ts`, `test/core/server.test.ts`, `test/example/oauth.test.ts` |
 
 ## Try it in Claude Code or Claude Desktop
 
@@ -133,6 +141,101 @@ Clients connect to `https://<your-worker>/mcp` and send
 | `CONFIRMATION_KEY` | 32 characters or more. It signs pending confirmations. Leave it unset and the write tool isn't offered. |
 | `ALLOWED_HOSTS` | Optional. Comma-separated hostnames the server answers to. Requests for any other Host get a 403. |
 
+## Let each person sign in
+
+With sign-in on, Claude and ChatGPT connect without a key. Each person signs
+in with their own account in the upstream system, and the server calls it as
+that person.
+
+### What happens when a client connects
+
+1. The client gets a 401 that points it to this server's OAuth metadata.
+2. The person sees a consent page on this server. It names the app, what it
+   will be able to do, and where they'll go back to.
+3. They sign in at the upstream system, where this server is an OAuth client.
+4. The client gets tokens from this server. The upstream tokens never leave
+   the server.
+5. Each tool call goes upstream with that person's token, and their upstream
+   role decides whether they get the write tool.
+
+Claude, Claude Code and ChatGPT identify themselves with a client metadata
+document, which the server fetches and checks. Other clients can register
+themselves (RFC 7591). Codes only go to Claude's and ChatGPT's callbacks,
+loopback addresses, and redirect URIs you add.
+
+### Try it locally
+
+`.dev.vars.example` turns sign-in on for the demo. The fake helpdesk has three
+people. Sam is an agent at Alpha Bike Co., Lee is a viewer there, and Kim is
+an agent at Beta Pet Supplies.
+
+With `npm run dev` running, this signs in as Sam and calls the tools.
+
+```bash
+MCP_URL=http://localhost:8787/mcp MCP_SIGN_IN=u_sam npm run smoke
+```
+
+The smoke script plays the browser. It allows the request on the consent page
+and picks Sam on the demo sign-in page. To click through it yourself, add the
+local server to Claude Code, then run `/mcp` in Claude Code and sign in.
+
+```bash
+claude mcp add --transport http helpdesk-local http://localhost:8787/mcp
+```
+
+### Set it up for your system
+
+1. Register this server as an OAuth client at the upstream system, with the
+   authorization code flow and the redirect URI
+   `https://<your-host>/oauth/callback`.
+2. In `src/example/oauth.ts`, set the upstream's sign-in and token URLs, map
+   this server's scopes to upstream scopes, and change `resolveAccount` to
+   look up the person's id, tenant and role.
+3. Set the settings below and deploy. `wrangler.jsonc` already binds the
+   `OAUTH_STORE` Durable Object, which holds sign-in state.
+
+```bash
+npx wrangler secret put OAUTH_TOKEN_KEY
+npx wrangler secret put UPSTREAM_OAUTH_CLIENT_SECRET
+npm run deploy
+```
+
+`PUBLIC_URL` and `UPSTREAM_OAUTH_CLIENT_ID` aren't secret, so they can go
+under `vars` in `wrangler.jsonc`.
+
+| Setting | What it is |
+|---|---|
+| `PUBLIC_URL` | This server's origin, such as `https://mcp.example.com`. Sign-in is on when this, `OAUTH_TOKEN_KEY` and `UPSTREAM_OAUTH_CLIENT_ID` are all set. |
+| `OAUTH_TOKEN_KEY` | 32 characters or more. It seals the tokens this server issues. Changing it signs everyone out. |
+| `UPSTREAM_OAUTH_CLIENT_ID`, `UPSTREAM_OAUTH_CLIENT_SECRET` | This server's client id and secret at the upstream system. |
+| `OAUTH_TENANTS` | Optional. Comma-separated upstream tenants whose people may connect. Anyone else is turned away after they sign in. |
+| `OAUTH_REDIRECT_URIS` | Optional. Exact redirect URIs to allow on top of Claude's, ChatGPT's and loopback addresses. |
+| `OAUTH_CLIENTS` | Optional. JSON array of clients you set up ahead of time, `{ "client_id", "client_name", "redirect_uris", "client_secret_sha256" }`. Their redirect URIs are trusted as listed. |
+
+With sign-in on, `MCP_API_KEYS` and `UPSTREAM_KEYS` are optional. Keep them
+for scripts and clients that can't sign in. Access tokens last an hour at
+most, and never longer than the upstream token. Refresh tokens last 30 days
+and change on every use.
+
+## Connect from Claude and ChatGPT
+
+Point the client at `https://<your-host>/mcp`. Claude's and ChatGPT's
+callbacks are on the allowlist already, so there's nothing to add for them.
+
+In Claude, add a custom connector with that URL. On Team and Enterprise plans,
+an owner adds it for the organization, and then each member connects with
+their own account.
+
+In Claude Code, run this, then run `/mcp` in Claude Code to sign in.
+
+```bash
+claude mcp add --transport http helpdesk https://<your-host>/mcp
+```
+
+In ChatGPT, as of December 2026, an admin of a Business, Enterprise or Edu
+workspace adds the server on the web, with its URL and OAuth as the sign-in
+method. Each member then connects with their own account.
+
 ## Keys and revoking access
 
 Give each person or tool its own MCP key.
@@ -150,6 +253,13 @@ server's own settings are wrong.
 Rotating `CONFIRMATION_KEY` voids any confirmation still waiting for an
 answer, at most 10 minutes' worth.
 
+To cut off someone who signs in, take their access away in the upstream
+system. Their tool calls fail once the upstream system refuses their token,
+and the server ends their connection at the next refresh, within an hour.
+Role changes upstream also take effect at the next refresh. A client can end
+its own connection through `/oauth/revoke`. Changing `OAUTH_TOKEN_KEY` signs
+everyone out, and clients that registered themselves have to register again.
+
 [docs/handoff-template.md](docs/handoff-template.md) is the handoff document
 for a deployment. It covers what was built, where each key lives, and how to
 revoke access.
@@ -159,9 +269,11 @@ revoke access.
 1. Write your tools in `src/example/tools.ts` with `defineReadTool` or
    `defineWriteTool`, one job each, and list the upstream calls each one makes.
 2. Set the base URL and the roles in `src/example/server.ts`.
-3. Delete the fake helpdesk (`src/example/fake-helpdesk/`) and the
-   `upstreamFetch` lines in `worker.ts` and `stdio.ts`.
-4. Put each tenant's upstream keys in `UPSTREAM_KEYS`.
+3. Delete the fake helpdesk (`src/example/fake-helpdesk/`), the
+   `upstreamFetch` lines in `worker.ts` and `stdio.ts`, and the demo sign-in
+   route and `upstreamAuthorizeUrl` in `worker.ts`.
+4. Put each tenant's upstream keys in `UPSTREAM_KEYS`, set up sign-in, or do
+   both.
 5. Write tests for your tools the way `test/example/` does for the helpdesk,
    and run `npm test`. A tool that takes a raw URL, a query string or a
    tenant fails as soon as it's defined.
@@ -175,13 +287,15 @@ src/core/                 reusable, knows nothing about the example
   upstream.ts             the only way out: allowlist, timeout, size cap
   schema-guard.ts         the no-catch-all check on tool inputs
   auth.ts                 hashed API keys, each mapped to a tenant and a role
-  http.ts                 Streamable HTTP entry with the key check and the Host check
+  http.ts                 Streamable HTTP entry with the key or token check and the Host check
+  oauth/                  sign-in: OAuth for clients, backed by the upstream system's OAuth
   stdio.ts                stdio entry (Node only)
 src/example/              the helpdesk example
   tools.ts                the six tools
   server.ts, app.ts       wiring and settings
+  oauth.ts                sign-in: upstream URLs, scopes, and who the person is
   worker.ts, stdio.ts     Workers and stdio entries
-  fake-helpdesk/          the made-up helpdesk API the example talks to
+  fake-helpdesk/          the made-up helpdesk API and sign-in page the example talks to
 test/                     tests for the core and the example
 scripts/                  new-key, smoke
 docs/handoff-template.md  handoff document for a deployment
@@ -195,7 +309,10 @@ npm test
 
 This builds the stdio bundle, then runs the tests for the core and the
 example. They include the stdio entry in a child process, with both a
-2025-era and a 2026-era client. `npm run typecheck` checks the types.
+2025-era and a 2026-era client. The sign-in tests run the whole flow with the
+SDK's OAuth client, as Claude, Claude Code, ChatGPT and a client that
+registers itself. They cover refresh, revocation and the consent page's
+defenses. `npm run typecheck` checks the types.
 
 ## Limitations
 
@@ -213,11 +330,20 @@ example. They include the stdio entry in a child process, with both a
    goes ahead.
 5. Totals such as `ticket_stats` have no per-record owner to check, so their
    isolation rests on the tenant's own upstream key.
-6. These are API keys, not per-user login. Everyone using a key acts as its
-   tenant and role, and the audit log names the key, not the person.
+6. API keys aren't tied to a person. Everyone using a key acts as its tenant
+   and role, and the audit log names the key, not the person. Turn on sign-in
+   where that matters.
 7. Ticket text is untrusted input. A ticket can carry instructions aimed at
    the model, as T-1004 does. Reads can't change anything and the write needs
    a yes, but the model still reads that text.
+8. A signed-in person keeps access until the upstream system refuses their
+   token. Most systems check on every call. Some issue tokens that stay valid
+   until they expire, and then access lasts until that token runs out.
+9. The server fetches a client's metadata document from the URL the client
+   names. It refuses IP addresses and single-label host names, but a host name
+   can still point to a private address. A Worker can't reach your private
+   network, but if you run the core on your own server, filter its outbound
+   traffic.
 
 ## License
 

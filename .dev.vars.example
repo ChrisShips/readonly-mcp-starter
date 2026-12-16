@@ -10,3 +10,10 @@ MCP_API_KEYS='[{"id":"alpha-viewer","sha256":"7b29d7a2d2ea0d41ca8fda02c88b0c59f1
 UPSTREAM_KEYS='{"alpha":{"read":"hd_demo_alpha_read","write":"hd_demo_alpha_write"},"beta":{"read":"hd_demo_beta_read","write":"hd_demo_beta_write"}}'
 CONFIRMATION_KEY='dev-only-confirmation-key-change-me-0123456789'
 ALLOWED_HOSTS='localhost,127.0.0.1'
+
+# Per-user sign-in (OAuth). With these four set, Claude and ChatGPT connect
+# without a key: each person signs in to the fake helpdesk as Sam, Lee, or Kim.
+PUBLIC_URL='http://localhost:8787'
+OAUTH_TOKEN_KEY='dev-only-oauth-token-key-change-me-0123456789'
+UPSTREAM_OAUTH_CLIENT_ID='demo-mcp-server'
+UPSTREAM_OAUTH_CLIENT_SECRET='demo-mcp-server-secret'

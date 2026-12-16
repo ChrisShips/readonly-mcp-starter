@@ -187,7 +187,8 @@ export function createUpstreamClient(options: UpstreamClientOptions): UpstreamCl
   };
 }
 
-async function readLimited(response: Response, maxBytes: number): Promise<string> {
+/** Reads a body as text, failing once it passes `maxBytes`. */
+export async function readLimited(response: Response, maxBytes: number): Promise<string> {
   const declared = Number(response.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) {
     await response.body?.cancel();

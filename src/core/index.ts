@@ -4,6 +4,7 @@ export * from './audit';
 export * from './auth';
 export * from './errors';
 export * from './http';
+export * from './oauth';
 export type * from './principal';
 export * from './schema-guard';
 export * from './server';

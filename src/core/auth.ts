@@ -45,10 +45,13 @@ export async function sha256Hex(input: string): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** Reads `Authorization: Bearer <token>`. Returns undefined for anything else. */
+/**
+ * Reads `Authorization: Bearer <token>`. Returns undefined for anything else.
+ * OAuth access tokens carry the sealed upstream token, so they can run to a few kilobytes.
+ */
 export function bearerToken(request: Request): string | undefined {
   const header = request.headers.get('authorization');
-  const match = header?.match(/^Bearer[ ]+([A-Za-z0-9._~+/=-]{8,512})$/);
+  const match = header?.match(/^Bearer[ ]+([A-Za-z0-9._~+/=-]{8,8192})$/);
   return match?.[1];
 }
 

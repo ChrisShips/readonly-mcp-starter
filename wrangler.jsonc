@@ -3,8 +3,17 @@
   "name": "readonly-mcp-starter",
   "main": "src/example/worker.ts",
   "compatibility_date": "2026-12-01",
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Holds per-user sign-in state: pending sign-ins, one-time codes, refresh tokens.
+  "durable_objects": {
+    "bindings": [{ "name": "OAUTH_STORE", "class_name": "OAuthStoreObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthStoreObject"] }]
   // Secrets (set with `wrangler secret put NAME`, never in this file):
   //   MCP_API_KEYS, UPSTREAM_KEYS, CONFIRMATION_KEY
-  // Plain setting: ALLOWED_HOSTS, the hostname clients use, such as "mcp.example.com".
+  //   OAUTH_TOKEN_KEY, UPSTREAM_OAUTH_CLIENT_SECRET, and OAUTH_CLIENTS if you use it
+  // Plain settings ("vars"):
+  //   ALLOWED_HOSTS, the hostname clients use, such as "mcp.example.com"
+  //   PUBLIC_URL, such as "https://mcp.example.com", and UPSTREAM_OAUTH_CLIENT_ID, for per-user sign-in
+  //   OAUTH_REDIRECT_URIS and OAUTH_TENANTS, both optional
 }

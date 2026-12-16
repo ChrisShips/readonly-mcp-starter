@@ -31,7 +31,8 @@ export function parseUpstreamKeys(raw: string | undefined): UpstreamKeys {
 }
 
 export interface HelpdeskDeps {
-  upstreamKeys: UpstreamKeys;
+  /** Each tenant's upstream keys, for callers with an MCP API key. */
+  upstreamKeys?: UpstreamKeys;
   /** Leave out to use the platform fetch against the real API. */
   upstreamFetch?: FetchFn;
   /** Signs pending confirmations. Without it, the write tool isn't offered. */
@@ -40,15 +41,25 @@ export interface HelpdeskDeps {
 }
 
 export const EDITOR_ROLE = 'editor';
+export const VIEWER_ROLE = 'viewer';
 
-/** One server for one caller: their tenant's keys, their role's tools. */
+/**
+ * One server for one caller, with their role's tools. A person who signed in
+ * brings their own helpdesk token; an API key caller uses their tenant's keys.
+ */
 export function buildHelpdeskServer(
   principal: Principal,
   deps: HelpdeskDeps,
-  options: { canConfirm: boolean },
+  options: { canConfirm: boolean; upstreamCredential?: string },
 ): McpServer {
-  const keys = deps.upstreamKeys[principal.tenantId];
-  if (!keys) throw new ConfigError(`UPSTREAM_KEYS has no entry for tenant ${principal.tenantId}`);
+  let keys: { read: string; write?: string | undefined };
+  if (options.upstreamCredential) {
+    keys = { read: options.upstreamCredential, write: options.upstreamCredential };
+  } else {
+    const tenantKeys = deps.upstreamKeys?.[principal.tenantId];
+    if (!tenantKeys) throw new ConfigError(`UPSTREAM_KEYS has no entry for tenant ${principal.tenantId}`);
+    keys = tenantKeys;
+  }
   const write = principal.role === EDITOR_ROLE ? keys.write : undefined;
   return buildMcpServer({
     name: 'helpdesk-readonly',

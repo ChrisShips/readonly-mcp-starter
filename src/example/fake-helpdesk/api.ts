@@ -8,12 +8,14 @@ import {
   type TicketRecord,
   type TicketStatus,
 } from './data';
+import { createFakeOAuth, type DemoUser, type FakeOAuthState, type HelpdeskScope } from './oauth';
 
 /**
  * A stand-in for a helpdesk SaaS REST API, served in-process through a fetch
  * function so the demo needs no network or account. It behaves like a typical
  * SaaS API: each key belongs to one tenant, read keys can't write, and every
- * record says which tenant owns it.
+ * record says which tenant owns it. It also has OAuth sign-in for its demo
+ * people (see oauth.ts), and their tokens carry their own permissions.
  *
  * To connect a real system, drop this folder, point the server at the real
  * base URL, and leave `fetch` to the platform.
@@ -21,12 +23,14 @@ import {
 
 export const FAKE_HELPDESK_ORIGIN = 'https://api.helpdesk.example';
 
-type Scope = 'tickets:read' | 'customers:read' | 'tickets:write';
+type Scope = HelpdeskScope;
 
 interface Grant {
   id: string;
   tenant: string;
   scopes: ReadonlySet<Scope>;
+  /** Set when the caller is a person who signed in, not an API key. */
+  user?: DemoUser;
 }
 
 /** Demo keys. They only work against this in-process fake. */
@@ -47,7 +51,7 @@ const GRANTS = new Map<string, Grant>(
 export interface FakeRequestLogEntry {
   method: string;
   path: string;
-  /** Which demo key made the call: its id, never the key itself. */
+  /** Which demo key or person made the call: an id, never the key or token itself. */
   key: string | null;
   status: number;
 }
@@ -60,6 +64,8 @@ export interface FakeHelpdesk {
   reset(): void;
   /** Test hook: pretend the API has a bug that ignores tenant scoping on reads. */
   leakAcrossTenants: boolean;
+  /** OAuth test hooks: token lifetime, and people whose access was taken away. */
+  readonly oauth: FakeOAuthState;
 }
 
 export function createFakeHelpdesk(options: { now?: () => Date } = {}): FakeHelpdesk {
@@ -67,19 +73,35 @@ export function createFakeHelpdesk(options: { now?: () => Date } = {}): FakeHelp
   // Seeded on the first request: Workers report the time as 0 outside a request.
   let records: ReturnType<typeof seedRecords> | undefined;
   const log: FakeRequestLogEntry[] = [];
+  const oauth = createFakeOAuth(now);
+
+  async function grantFor(token: string | undefined): Promise<Grant | undefined> {
+    if (!token) return undefined;
+    const apiKey = GRANTS.get(token);
+    if (apiKey) return apiKey;
+    const signedIn = await oauth.grantFor(token);
+    return signedIn && { id: signedIn.user.id, tenant: signedIn.user.tenant, scopes: signedIn.scopes, user: signedIn.user };
+  }
 
   const fake: FakeHelpdesk = {
     log,
     leakAcrossTenants: false,
+    oauth: oauth.state,
     reset() {
       records = undefined;
       log.length = 0;
       fake.leakAcrossTenants = false;
+      oauth.reset();
     },
     async fetch(request) {
       const url = new URL(request.url);
-      const grant = GRANTS.get(bearer(request) ?? '');
       records ??= seedRecords(now());
+      if (url.origin === FAKE_HELPDESK_ORIGIN && url.pathname.startsWith('/oauth/')) {
+        const response = await oauth.handle(request, url);
+        log.push({ method: request.method, path: url.pathname, key: null, status: response.status });
+        return response;
+      }
+      const grant = await grantFor(bearer(request));
       const response = await handle(request, url, grant, records);
       log.push({ method: request.method, path: url.pathname, key: grant?.id ?? null, status: response.status });
       return response;
@@ -99,6 +121,13 @@ export function createFakeHelpdesk(options: { now?: () => Date } = {}): FakeHelp
     const q = url.searchParams;
     const [version, resource, id, ...rest] = url.pathname.split('/').filter(Boolean);
     if (version !== 'v1' || rest.length > 0) return error(404, 'not_found');
+
+    if (resource === 'me' && id === undefined) {
+      if (request.method !== 'GET') return error(405, 'method_not_allowed');
+      if (!grant.user) return error(403, 'not_a_user');
+      const { id: userId, tenant, name, email, role } = grant.user;
+      return json(200, { data: { id: userId, tenant_id: tenant, name, email, role } });
+    }
 
     if (resource === 'tickets' && id === undefined) {
       if (request.method !== 'GET') return error(405, 'method_not_allowed');

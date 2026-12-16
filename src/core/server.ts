@@ -155,6 +155,7 @@ export function buildMcpServer(options: BuildServerOptions): McpServer {
       tenant: principal.tenantId,
       role: principal.role,
       key: principal.keyId,
+      ...(principal.userId ? { user: principal.userId } : {}),
     };
   }
 
