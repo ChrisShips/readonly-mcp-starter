@@ -143,6 +143,7 @@ Contact: {{where}}.
 
 ## Code ownership
 
-`src/core/` is readonly-mcp-starter (Apache-2.0, copyright Wenchao Gou), listed
-in the contract as background technology. You can use, change and share it
-under that license. The rest of the code is covered by the contract.
+`src/core/`, `src/agent/`, `src/eval/` and `scripts/` come from
+readonly-mcp-starter (Apache-2.0, copyright Wenchao Gou), listed in the
+contract as background technology. You can use, change and share them under
+that license. The rest of the code is covered by the contract.

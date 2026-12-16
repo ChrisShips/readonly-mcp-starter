@@ -408,6 +408,7 @@ scripts/                  new-key, smoke, listing
 listing/                  what the directories show for one deployment
 evals/                    agreed test cases, also used for the directory review
 docs/handoff-template.md  handoff document for a deployment
+docs/background-tech.md   what stays with the starter's owner, for a contract
 docs/directory-listing.md listing steps and the directory checklist
 ```
 
@@ -462,4 +463,6 @@ calls Claude. `npm run typecheck` checks the types.
 ## License
 
 Apache-2.0. Copyright 2026 Wenchao Gou. See [LICENSE](LICENSE) and
-[NOTICE](NOTICE).
+[NOTICE](NOTICE). For contract work built on this starter,
+[docs/background-tech.md](docs/background-tech.md) is a schedule that lists
+what stays with its owner.
