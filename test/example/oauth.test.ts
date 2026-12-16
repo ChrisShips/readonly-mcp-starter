@@ -140,7 +140,7 @@ describe('per-user sign-in: connecting', () => {
     const provider = new TestOAuthProvider({ redirectUrl: CHATGPT_CALLBACK, clientMetadataUrl: CHATGPT_CLIENT });
     const { client, callback } = await connectWithSignIn(h, provider, 'u_sam');
     expect(callback.searchParams.get('iss')).toBe(MCP_ORIGIN);
-    const stats = await client.callTool({ name: 'ticket_stats', arguments: { from: '2026-12-01', to: '2026-12-16' } });
+    const stats = await client.callTool({ name: 'count_tickets', arguments: { from: '2026-12-01', to: '2026-12-16' } });
     expect(stats.isError, text(stats)).toBeFalsy();
   });
 
@@ -563,5 +563,29 @@ describe('per-user sign-in: settings', () => {
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('Sign in as Kim');
+  });
+});
+
+describe('next to sign-in', () => {
+  it('serves the OpenAI domain token beside the OAuth metadata', async () => {
+    const h = oauthHarness({ env: { OPENAI_APPS_CHALLENGE: 'oa-test-token-123' } });
+    const challenge = await h.app.fetch(asReceived(new Request(`${MCP_ORIGIN}/.well-known/openai-apps-challenge`)));
+    expect(challenge.status).toBe(200);
+    expect(await challenge.text()).toBe('oa-test-token-123');
+    const metadata = await h.app.fetch(asReceived(new Request(`${MCP_ORIGIN}/.well-known/oauth-protected-resource/mcp`)));
+    expect(metadata.status).toBe(200);
+  });
+
+  it('tells a signed-in person who they are', async () => {
+    const h = oauthHarness();
+    const provider = new TestOAuthProvider({ redirectUrl: CLAUDE_CALLBACK, clientMetadataUrl: CLAUDE_CLIENT });
+    const { client } = await connectWithSignIn(h, provider, 'u_sam');
+    const result = await client.callTool({ name: 'get_current_account', arguments: {} });
+    expect(result.structuredContent).toEqual({
+      tenant_id: 'alpha',
+      role: 'editor',
+      sign_in: 'personal',
+      user: { id: 'u_sam', name: 'Sam', email: 'sam@example.com' },
+    });
   });
 });

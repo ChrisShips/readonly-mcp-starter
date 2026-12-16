@@ -24,6 +24,8 @@ export interface AppEnv {
   CONFIRMATION_KEY?: string;
   /** Comma-separated hostnames this server answers to, such as `mcp.example.com`. */
   ALLOWED_HOSTS?: string;
+  /** Optional. The domain verification token from OpenAI's plugin dashboard, served at `/.well-known/openai-apps-challenge`. */
+  OPENAI_APPS_CHALLENGE?: string;
 
   // Per-user sign-in. Setting the first three turns it on.
   /** This server's public origin, such as `https://mcp.example.com`. */
@@ -89,11 +91,16 @@ export function createApp(env: AppEnv, deps: AppDeps): HttpEntry {
     }
   }
   const keys = apiKeys;
+  const challenge = env.OPENAI_APPS_CHALLENGE?.trim() || undefined;
+  if (challenge !== undefined && !/^[\x21-\x7e]{1,1024}$/.test(challenge)) {
+    throw new ConfigError('OPENAI_APPS_CHALLENGE must be the token exactly as the dashboard shows it, with no spaces');
+  }
 
   return createHttpEntry({
     allowedHosts,
     ...(keys ? { authenticate: (token: string) => verifyApiKey(token, keys) } : {}),
     ...(oauth ? { oauth } : {}),
+    ...(challenge ? { openaiAppsChallenge: challenge } : {}),
     buildServer: (principal, { canConfirm, upstreamCredential }) =>
       buildHelpdeskServer(
         principal,

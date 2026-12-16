@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { helpdeskTools } from '../../src/example/tools';
 import { KEYS, YES, connect, harness, writes } from '../helpers';
 
-const READ_TOOLS = ['list_tickets', 'get_ticket', 'search_customers', 'get_customer', 'ticket_stats'];
+const READ_TOOLS = ['list_tickets', 'get_ticket', 'search_customers', 'get_customer', 'count_tickets', 'get_current_account'];
 
 async function toolNames(h: ReturnType<typeof harness>, key: string, era: 'modern' | 'legacy' = 'modern') {
   const { client } = await connect(h.app, key, { era, answer: YES });
@@ -45,6 +45,14 @@ describe('roles', () => {
     // The tenant has no upstream write key.
     const readOnlyUpstream = JSON.stringify({ alpha: { read: 'hd_demo_alpha_read' }, beta: { read: 'hd_demo_beta_read' } });
     expect(await toolNames(harness({ env: { UPSTREAM_KEYS: readOnlyUpstream } }), KEYS.alphaEditor)).toEqual([...READ_TOOLS].sort());
+  });
+
+  it('says a shared key has no person behind it, without asking the helpdesk', async () => {
+    const h = harness();
+    const { client } = await connect(h.app, KEYS.alphaViewer, { answer: YES });
+    const result = await client.callTool({ name: 'get_current_account', arguments: {} });
+    expect(result.structuredContent).toEqual({ tenant_id: 'alpha', role: 'viewer', sign_in: 'shared_key', user: null });
+    expect(h.helpdesk.log).toEqual([]);
   });
 
   it('declares only GET calls for every read tool', () => {

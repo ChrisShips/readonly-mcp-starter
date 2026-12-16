@@ -9,7 +9,7 @@ import {
 } from '../core';
 
 /**
- * The example's tools: five that read and one that writes after the user
+ * The example's tools: six that read and one that writes after the user
  * confirms. Each does one job, takes only bounded input, and may call only
  * the upstream paths it lists.
  */
@@ -207,9 +207,9 @@ export const getCustomer = defineReadTool({
 
 const MAX_RANGE_DAYS = 92;
 
-export const ticketStats = defineReadTool({
-  name: 'ticket_stats',
-  title: 'Ticket statistics',
+export const countTickets = defineReadTool({
+  name: 'count_tickets',
+  title: 'Count tickets',
   description: `Counts tickets created between two dates (inclusive), by status and by priority. The range can be at most ${MAX_RANGE_DAYS} days.`,
   input: z.object({
     from: z.iso.date().describe('First day, YYYY-MM-DD'),
@@ -265,8 +265,45 @@ export const updateTicketStatus = defineWriteTool({
   },
 });
 
+const MeBody = z.object({
+  data: z.object({ id: z.string(), tenant_id: z.string(), name: z.string(), email: z.string(), role: z.string() }),
+});
+
+export const getCurrentAccount = defineReadTool({
+  name: 'get_current_account',
+  title: 'Current account',
+  description:
+    "Shows who this connection acts as: the helpdesk tenant, the role, and the person's name and email " +
+    'when they signed in themselves. A shared API key has no person behind it.',
+  input: z.object({}),
+  output: z.object({
+    tenant_id: z.string(),
+    role: z.string(),
+    sign_in: z.enum(['personal', 'shared_key']),
+    user: z.object({ id: z.string(), name: z.string(), email: z.string() }).nullable(),
+  }),
+  upstream: [{ method: 'GET', path: '/v1/me' }],
+  async run(_args, ctx) {
+    const { tenantId, role, userId } = ctx.principal;
+    const base = { tenant_id: tenantId, role };
+    // A shared key belongs to the tenant, not a person, so there's no one to look up.
+    if (userId === undefined) return { ...base, sign_in: 'shared_key' as const, user: null };
+    const me = MeBody.parse(await ctx.upstream.get('/v1/me')).data;
+    ctx.ensureTenant(me.tenant_id);
+    return { ...base, sign_in: 'personal' as const, user: { id: me.id, name: me.name, email: me.email } };
+  },
+});
+
 function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-export const helpdeskTools = [listTickets, getTicket, searchCustomers, getCustomer, ticketStats, updateTicketStatus];
+export const helpdeskTools = [
+  listTickets,
+  getTicket,
+  searchCustomers,
+  getCustomer,
+  countTickets,
+  getCurrentAccount,
+  updateTicketStatus,
+];

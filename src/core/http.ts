@@ -14,6 +14,11 @@ export interface HttpEntryOptions {
   /** Per-user sign-in. It serves the OAuth routes and checks the access tokens it issued. */
   oauth?: OAuthServer;
   /**
+   * The domain verification token from OpenAI's plugin dashboard. When set, it's
+   * served as plain text at `/.well-known/openai-apps-challenge`, with no sign-in.
+   */
+  openaiAppsChallenge?: string;
+  /**
    * Builds the server for one request. `canConfirm` is false for 2025-era
    * clients, which can't receive a confirmation prompt over stateless HTTP.
    * `upstreamCredential` is the person's own upstream token when they signed in with OAuth.
@@ -21,6 +26,9 @@ export interface HttpEntryOptions {
   buildServer(principal: Principal, info: { canConfirm: boolean; upstreamCredential?: string }): McpServer;
   audit: AuditSink;
 }
+
+/** Where OpenAI looks for the domain verification token. */
+export const OPENAI_APPS_CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
 
 export interface HttpEntry {
   fetch(request: Request): Promise<Response>;
@@ -45,6 +53,10 @@ export function createHttpEntry(options: HttpEntryOptions): HttpEntry {
   if (!oauth && !authenticate) throw new Error('Pass authenticate, oauth, or both');
   if (oauth && new URL(oauth.resource).pathname !== mcpPath) {
     throw new Error(`The OAuth resource ${oauth.resource} doesn't end in the MCP path ${mcpPath}`);
+  }
+  const challenge = options.openaiAppsChallenge;
+  if (challenge !== undefined && !/^[\x21-\x7e]{1,1024}$/.test(challenge)) {
+    throw new Error('The OpenAI domain verification token must be 1 to 1024 visible ASCII characters with no spaces');
   }
   const handler = createMcpHandler(({ era, authInfo }) => {
     const principal = authInfo?.extra?.principal as Principal | undefined;
@@ -92,14 +104,17 @@ export function createHttpEntry(options: HttpEntryOptions): HttpEntry {
       const url = new URL(request.url);
       if (url.pathname === '/healthz') return new Response('ok\n', { headers: { 'content-type': 'text/plain' } });
 
-      const isOAuthRoute = oauth !== undefined && (url.pathname.startsWith('/.well-known/') || url.pathname.startsWith('/oauth/'));
-      if (url.pathname !== mcpPath && !isOAuthRoute) return jsonError(404, 'not_found', 'Unknown path.');
+      const isChallenge = challenge !== undefined && url.pathname === OPENAI_APPS_CHALLENGE_PATH;
+      const isOAuthRoute =
+        !isChallenge && oauth !== undefined && (url.pathname.startsWith('/.well-known/') || url.pathname.startsWith('/oauth/'));
+      if (url.pathname !== mcpPath && !isOAuthRoute && !isChallenge) return jsonError(404, 'not_found', 'Unknown path.');
 
       if (options.allowedHosts && options.allowedHosts.length > 0) {
         const rejected = hostHeaderValidationResponse(request, [...options.allowedHosts]);
         if (rejected) return rejected;
       }
 
+      if (isChallenge) return challengeResponse(request, challenge);
       if (isOAuthRoute) return (await oauth.handle(request)) ?? jsonError(404, 'not_found', 'Unknown path.');
 
       const token = bearerToken(request);
@@ -127,6 +142,16 @@ export function createHttpEntry(options: HttpEntryOptions): HttpEntry {
       });
     },
   };
+}
+
+/** The token and nothing else: no JSON, no trailing newline. */
+function challengeResponse(request: Request, token: string): Response {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return jsonError(405, 'method_not_allowed', 'Use GET.', { allow: 'GET, HEAD' });
+  }
+  return new Response(request.method === 'HEAD' ? null : token, {
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+  });
 }
 
 function jsonError(status: number, error: string, message: string, headers: Record<string, string> = {}): Response {

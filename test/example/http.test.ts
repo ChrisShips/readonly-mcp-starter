@@ -45,6 +45,23 @@ describe('HTTP entry', () => {
     expect((await h.app.fetch(new Request('http://mcp.test/admin'))).status).toBe(404);
   });
 
+  it('serves the OpenAI domain token as plain text, with no key', async () => {
+    const h = harness({ env: { OPENAI_APPS_CHALLENGE: 'oa-test-token-123' } });
+    const url = 'http://mcp.test/.well-known/openai-apps-challenge';
+    const response = await h.app.fetch(asReceived(new Request(url)));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    expect(await response.text()).toBe('oa-test-token-123');
+    expect((await h.app.fetch(asReceived(new Request(url, { method: 'POST' })))).status).toBe(405);
+    const elsewhere = asReceived(new Request('http://rebound.example/.well-known/openai-apps-challenge'));
+    expect((await h.app.fetch(elsewhere)).status).toBe(403);
+    expect((await harness().app.fetch(asReceived(new Request(url)))).status).toBe(404);
+  });
+
+  it('refuses a domain token pasted with a space in it', () => {
+    expect(() => createApp(testEnv({ OPENAI_APPS_CHALLENGE: 'oa test' }), { audit: () => {} })).toThrow(/OPENAI_APPS_CHALLENGE/);
+  });
+
   it('keeps keys out of the audit log over a whole session', async () => {
     const h = harness();
     const { client } = await connect(h.app, KEYS.alphaEditor, { answer: { action: 'accept', content: { confirm: true } } });

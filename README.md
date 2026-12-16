@@ -2,7 +2,7 @@
 
 A TypeScript starter for MCP servers that give an AI assistant access to a
 business system, read-only by default. It comes with a worked example that
-connects to a made-up multi-tenant helpdesk. Five tools read from it, and one
+connects to a made-up multi-tenant helpdesk. Six tools read from it, and one
 changes a ticket only after a person confirms the exact change.
 
 It runs on Cloudflare Workers over Streamable HTTP, and locally over stdio for
@@ -291,7 +291,7 @@ src/core/                 reusable, knows nothing about the example
   oauth/                  sign-in: OAuth for clients, backed by the upstream system's OAuth
   stdio.ts                stdio entry (Node only)
 src/example/              the helpdesk example
-  tools.ts                the six tools
+  tools.ts                the seven tools
   server.ts, app.ts       wiring and settings
   oauth.ts                sign-in: upstream URLs, scopes, and who the person is
   worker.ts, stdio.ts     Workers and stdio entries
@@ -328,7 +328,7 @@ defenses. `npm run typecheck` checks the types.
 4. The prompt shows the record as it was when the prompt was built. If
    someone else changes the record before the person answers, the write still
    goes ahead.
-5. Totals such as `ticket_stats` have no per-record owner to check, so their
+5. Totals such as `count_tickets` have no per-record owner to check, so their
    isolation rests on the tenant's own upstream key.
 6. API keys aren't tied to a person. Everyone using a key acts as its tenant
    and role, and the audit log names the key, not the person. Turn on sign-in

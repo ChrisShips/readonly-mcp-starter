@@ -16,4 +16,5 @@
   //   ALLOWED_HOSTS, the hostname clients use, such as "mcp.example.com"
   //   PUBLIC_URL, such as "https://mcp.example.com", and UPSTREAM_OAUTH_CLIENT_ID, for per-user sign-in
   //   OAUTH_REDIRECT_URIS and OAUTH_TENANTS, both optional
+  //   OPENAI_APPS_CHALLENGE, the domain verification token from OpenAI's plugin dashboard, optional
 }
