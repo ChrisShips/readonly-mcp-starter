@@ -20,6 +20,24 @@ describe('layout', () => {
     }
   });
 
+  it('keeps the agent and the eval runner free of the example, and the core free of both', () => {
+    for (const file of [...sources('agent'), ...sources('eval')]) {
+      expect(read(file), file).not.toMatch(/from ['"]\.\.\/example/);
+    }
+    for (const file of sources('agent')) {
+      expect(read(file), file).not.toMatch(/from ['"]\.\.\/eval/);
+    }
+    for (const file of sources('core')) {
+      expect(read(file), file).not.toMatch(/from ['"]\.\.\/(agent|eval)/);
+    }
+  });
+
+  it('keeps the agent free of Node-only modules, so it runs in Workers too', () => {
+    for (const file of sources('agent')) {
+      expect(read(file), file).not.toMatch(/from ['"]node:/);
+    }
+  });
+
   it('keeps the Node-only stdio entry out of the core index used by Workers', () => {
     expect(read('core/index.ts')).not.toMatch(/['"]\.\/stdio['"]/);
   });

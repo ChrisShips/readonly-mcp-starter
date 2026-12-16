@@ -17,14 +17,16 @@
     "deploy": "wrangler deploy",
     "new-key": "node scripts/new-key.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "listing": "node scripts/listing.mjs"
+    "listing": "node scripts/listing.mjs",
+    "eval": "esbuild src/example/eval-cli.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist/eval.mjs --log-level=warning && node dist/eval.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/server": "^2.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",

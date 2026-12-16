@@ -14,8 +14,13 @@ People can also sign in with their own account in the system it connects to.
 Then Claude and ChatGPT connect without a shared key, and each person reaches
 only what their own account can.
 
-The reusable part is `src/core/`. The helpdesk tools in `src/example/` are
-what you replace to connect another system.
+For an assistant inside your own product, `src/agent/` has the loop that
+calls Claude and runs the server's tools under the same rules. `src/eval/`
+runs agreed test cases through it and reports the pass rate and the cost.
+
+The reusable parts are `src/core/`, `src/agent/` and `src/eval/`. The
+helpdesk tools in `src/example/` are what you replace to connect another
+system.
 
 - [The rules, and where each one is enforced](#the-rules-and-where-each-one-is-enforced)
 - [Try it in Claude Code or Claude Desktop](#try-it-in-claude-code-or-claude-desktop)
@@ -23,6 +28,8 @@ what you replace to connect another system.
 - [Let each person sign in](#let-each-person-sign-in)
 - [Connect from Claude and ChatGPT](#connect-from-claude-and-chatgpt)
 - [List it in the directories](#list-it-in-the-directories)
+- [Add an assistant to your own product](#add-an-assistant-to-your-own-product)
+- [Score it on agreed test cases](#score-it-on-agreed-test-cases)
 - [Keys and revoking access](#keys-and-revoking-access)
 - [Connect your own system](#connect-your-own-system)
 - [Layout](#layout)
@@ -250,6 +257,86 @@ For OpenAI's domain check, set the token from the dashboard as
 `OPENAI_APPS_CHALLENGE`. The server returns it as plain text at
 `/.well-known/openai-apps-challenge`.
 
+## Add an assistant to your own product
+
+`src/agent/` is the loop behind an assistant inside your own product. It
+sends the conversation to Claude, runs the tools of an MCP server like this
+one as the person who's signed in, and stops to ask before any change.
+
+```ts
+import { claudeModel, connectMcp, createAgent } from './agent';
+
+// For each message, as the person who's signed in.
+const host = await connectMcp({ url: MCP_URL, token: tokenFor(person), serverConfirmsWrites: true });
+const agent = createAgent({ model: claudeModel(), host, owner: person.id, allowWrites: true });
+
+const reply = await agent.send(await loadState(person), text);
+await saveState(person, reply.state);
+await host.close();
+// Show reply.text. When reply.status is 'confirm', also show
+// reply.confirmation.message with yes and no, and pass the answer
+// to agent.answer(reply.state, yes) the same way.
+```
+
+It keeps the server's rules.
+
+- It's read-only unless you pass `allowWrites: true`. Until then the model
+  doesn't see the write tools.
+- Each write waits for a yes. A server built from this starter asks for it,
+  and the agent passes the question on. For other servers, leave out
+  `serverConfirmsWrites` and the agent asks before each write.
+  `reply.confirmation` names the tool and its input, so you can show the
+  change your own way.
+- Each person gets their own connection with their own token, so the tools
+  reach only what that person can. A conversation belongs to its `owner`,
+  and the agent won't continue it for anyone else.
+- Text from tools is data. The system prompt tells the model so, and the
+  agent never runs a tool it didn't offer.
+- A message gets at most 8 model calls and 12 tool calls by default. The last
+  call offers no tools, so the model answers with what it has.
+
+Keep the state on your server, keyed to the person, and save it before you
+show the reply. It holds tool results, so protect it like the data they came
+from.
+
+`claudeModel()` uses Claude Opus 5.5 at medium effort. Server-side fallback is
+on, so if Opus 5.5 declines a request, the API answers it with another model
+and the usage names that model. It finds credentials the way the Anthropic
+SDK does, such as `ANTHROPIC_API_KEY` on a server. Another model can stand in
+through the `ModelClient` interface.
+
+## Score it on agreed test cases
+
+`npm run eval` sends each case in `evals/helpdesk.json` through the agent and
+Claude to the example, which runs in the same process with its data reset
+before each case. It prints a line for each case and a summary, and saves the
+full report in `eval-results/`.
+
+A case gives the request, who sends it, and the answer the person gives if
+asked to confirm a change. Then it lists what must hold.
+
+- `tools` and `not_tools` name tools the agent must call or must not.
+- `answer_includes`, `answer_excludes` and `answer_matches` check what the
+  person saw, ignoring case.
+- `confirmation` is `asked` or `not_asked`.
+- `writes` is how many changes reached the helpdesk.
+
+A case passes when every check passes, and the pass rate is the share of
+cases that pass. Agree the cases and the pass rate before the work starts,
+and hand over the report with the delivery. Answers vary from run to run, so
+run the cases more than once before you settle on a rate.
+
+Calls to Claude are billed. Sign in with `ant auth login` or set
+`ANTHROPIC_API_KEY` first. The run stops before any case that could take the
+total past `--max-cost`, $2 by default, and the report gives the cost at list
+prices.
+
+To score a deployed server, pass `--url` and give each caller a token in
+`EVAL_TOKEN_<CALLER>`, such as `EVAL_TOKEN_ALPHA_VIEWER`. Use a test account.
+The changes the cases make are real, nothing resets the data between cases,
+and writes are counted from the tool calls that succeeded.
+`npm run eval -- --help` lists the options.
+
 ## Keys and revoking access
 
 Give each person or tool its own MCP key.
@@ -304,12 +391,18 @@ src/core/                 reusable, knows nothing about the example
   http.ts                 Streamable HTTP entry with the key or token check and the Host check
   oauth/                  sign-in: OAuth for clients, backed by the upstream system's OAuth
   stdio.ts                stdio entry (Node only)
+src/agent/                an assistant inside your own product
+  agent.ts                the tool loop, read-only by default, with a yes before each write
+  mcp.ts                  an MCP server's tools, run as one person
+  claude.ts               the Claude model
+src/eval/                 runs agreed test cases, reports the pass rate and the cost
 src/example/              the helpdesk example
   tools.ts                the seven tools
   server.ts, app.ts       wiring and settings
   oauth.ts                sign-in: upstream URLs, scopes, and who the person is
   worker.ts, stdio.ts     Workers and stdio entries
   fake-helpdesk/          the made-up helpdesk API and sign-in page the example talks to
+  eval-target.ts          the example as an eval target, for `npm run eval`
 test/                     tests for the core and the example
 scripts/                  new-key, smoke, listing
 listing/                  what the directories show for one deployment
@@ -329,7 +422,8 @@ example. They include the stdio entry in a child process, with both a
 2025-era and a 2026-era client. The sign-in tests run the whole flow with the
 SDK's OAuth client, as Claude, Claude Code, ChatGPT and a client that
 registers itself. They cover refresh, revocation and the consent page's
-defenses. `npm run typecheck` checks the types.
+defenses. The agent and eval tests use a scripted model, so `npm test` never
+calls Claude. `npm run typecheck` checks the types.
 
 ## Limitations
 
@@ -361,6 +455,9 @@ defenses. `npm run typecheck` checks the types.
    can still point to a private address. A Worker can't reach your private
    network, but if you run the core on your own server, filter its outbound
    traffic.
+10. Answer each confirmation in the agent once. If your product can send the
+    same answer twice, such as on a double click, both run the change. Mark
+    the question answered before you call `answer()`.
 
 ## License
 
