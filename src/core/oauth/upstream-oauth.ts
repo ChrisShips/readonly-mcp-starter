@@ -26,6 +26,7 @@ export interface UpstreamOAuthConfig {
   /** Send PKCE upstream. Default true. Turn off only for a provider that rejects it. */
   pkce?: boolean;
   fetch?: FetchFn;
+  /** Default 8 seconds, so the token endpoint still answers within the 10 seconds Claude allows. */
   timeoutMs?: number;
 }
 
@@ -123,7 +124,7 @@ async function tokenRequest(
         headers,
         body,
         redirect: 'manual',
-        signal: AbortSignal.timeout(config.timeoutMs ?? 10_000),
+        signal: AbortSignal.timeout(config.timeoutMs ?? 8_000),
       }),
     );
   } catch (error) {

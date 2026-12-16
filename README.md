@@ -22,6 +22,7 @@ what you replace to connect another system.
 - [Run it on Cloudflare Workers](#run-it-on-cloudflare-workers)
 - [Let each person sign in](#let-each-person-sign-in)
 - [Connect from Claude and ChatGPT](#connect-from-claude-and-chatgpt)
+- [List it in the directories](#list-it-in-the-directories)
 - [Keys and revoking access](#keys-and-revoking-access)
 - [Connect your own system](#connect-your-own-system)
 - [Layout](#layout)
@@ -236,6 +237,19 @@ In ChatGPT, as of December 2026, an admin of a Business, Enterprise or Edu
 workspace adds the server on the web, with its URL and OAuth as the sign-in
 method. Each member then connects with their own account.
 
+## List it in the directories
+
+The company that owns the connected system can list the server in Claude's
+connector directory and ChatGPT's plugin directory. `npm run listing` builds
+OpenAI's ZIP and the review material from `listing/listing.json` and the test
+cases in `evals/`. `npm run listing -- --check <url>` checks a deployed server
+against both directories' rules. [docs/directory-listing.md](docs/directory-listing.md)
+has the steps and the checklist, item by item.
+
+For OpenAI's domain check, set the token from the dashboard as
+`OPENAI_APPS_CHALLENGE`. The server returns it as plain text at
+`/.well-known/openai-apps-challenge`.
+
 ## Keys and revoking access
 
 Give each person or tool its own MCP key.
@@ -297,8 +311,11 @@ src/example/              the helpdesk example
   worker.ts, stdio.ts     Workers and stdio entries
   fake-helpdesk/          the made-up helpdesk API and sign-in page the example talks to
 test/                     tests for the core and the example
-scripts/                  new-key, smoke
+scripts/                  new-key, smoke, listing
+listing/                  what the directories show for one deployment
+evals/                    agreed test cases, also used for the directory review
 docs/handoff-template.md  handoff document for a deployment
+docs/directory-listing.md listing steps and the directory checklist
 ```
 
 ## Tests

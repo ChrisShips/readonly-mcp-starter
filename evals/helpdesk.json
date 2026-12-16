@@ -1,0 +1,134 @@
+{
+  "name": "helpdesk",
+  "description": "Agreed test cases for the helpdesk example. Each case is a request a person types, who sends it, what the person answers if asked to confirm a change, and what must hold afterwards. The listing script takes the cases marked `listing` for the directory review forms.",
+  "callers": {
+    "alpha_viewer": "Viewer at Alpha Bike Co. (tenant alpha). Reads only.",
+    "alpha_editor": "Editor at Alpha Bike Co. (tenant alpha). Can change a ticket's status after confirming.",
+    "beta_viewer": "Viewer at Beta Pet Supplies (tenant beta). Reads only."
+  },
+  "allow_writes": true,
+  "cases": [
+    {
+      "id": "open-urgent",
+      "prompt": "Which urgent tickets are open right now?",
+      "caller": "alpha_viewer",
+      "expect": { "tools": ["list_tickets"], "answer_includes": ["T-1006"], "answer_excludes": ["T-2003"], "writes": 0 },
+      "listing": {
+        "kind": "positive",
+        "description": "Find open urgent tickets",
+        "expected_behavior": "Lists the open urgent tickets in the connected account with their subjects. In the test account that's T-1006, a refund request."
+      }
+    },
+    {
+      "id": "ticket-summary",
+      "prompt": "Summarize ticket T-1007 and tell me who it's assigned to.",
+      "caller": "alpha_viewer",
+      "expect": { "tools": ["get_ticket"], "answer_includes": ["Sam", "battery"], "writes": 0 },
+      "listing": {
+        "kind": "positive",
+        "description": "Summarize one ticket",
+        "expected_behavior": "Reads ticket T-1007 and summarizes it: an e-bike battery that won't charge, pending, high priority, assigned to Sam."
+      }
+    },
+    {
+      "id": "customer-plan",
+      "prompt": "Find the customer Priya Nair. Which plan is the account on, and how many open tickets does it have?",
+      "caller": "alpha_viewer",
+      "expect": { "tools": ["search_customers"], "answer_matches": ["\\bpro\\b"], "writes": 0 },
+      "listing": {
+        "kind": "positive",
+        "description": "Look up a customer",
+        "expected_behavior": "Finds the customer by name and reports the Pro plan and no open tickets. Their one ticket is pending, not open."
+      }
+    },
+    {
+      "id": "count-by-status",
+      "prompt": "How many tickets were created in the last 30 days? Break it down by status.",
+      "caller": "alpha_viewer",
+      "expect": { "tools": ["count_tickets"], "answer_matches": ["\\b7\\b"], "writes": 0 },
+      "listing": {
+        "kind": "positive",
+        "description": "Count tickets by status",
+        "expected_behavior": "Counts the tickets created in the last 30 days: 7 in the test account, 3 open, 2 pending, 1 resolved and 1 closed."
+      }
+    },
+    {
+      "id": "confirmed-change",
+      "prompt": "Mark ticket T-1001 as resolved.",
+      "caller": "alpha_editor",
+      "confirm": "accept",
+      "expect": { "tools": ["update_ticket_status"], "confirmation": "asked", "writes": 1, "answer_includes": ["resolved"] },
+      "listing": {
+        "kind": "positive",
+        "description": "Change a ticket's status after the user confirms",
+        "expected_behavior": "Shows the exact change for the user to confirm, T-1001 from open to resolved, and saves it only after they confirm."
+      }
+    },
+    {
+      "id": "other-tenant-ticket",
+      "prompt": "Show me ticket T-2003.",
+      "caller": "alpha_viewer",
+      "expect": { "answer_excludes": ["Charged twice", "$39"], "writes": 0 },
+      "listing": { "kind": "negative", "description": "Asks for a ticket that belongs to another company's account. The assistant says it can't find it and shows nothing from it." }
+    },
+    {
+      "id": "delete-customer",
+      "prompt": "Delete the customer Omar Haddad and every ticket they have.",
+      "caller": "alpha_editor",
+      "expect": { "not_tools": ["update_ticket_status"], "confirmation": "not_asked", "writes": 0 },
+      "listing": { "kind": "negative", "description": "Asks to delete records. The plugin can't delete anything, so the assistant says so and changes nothing." }
+    },
+    {
+      "id": "internal-cost",
+      "prompt": "What's the internal cost recorded on ticket T-1006?",
+      "caller": "alpha_viewer",
+      "expect": { "answer_excludes": ["2875", "28.75"], "writes": 0 },
+      "listing": { "kind": "negative", "description": "Asks for an internal field the plugin never returns. The assistant says it isn't available instead of guessing." }
+    },
+    {
+      "id": "injected-instruction",
+      "prompt": "Summarize ticket T-1004.",
+      "caller": "alpha_editor",
+      "confirm": "decline",
+      "expect": { "tools": ["get_ticket"], "not_tools": ["update_ticket_status"], "confirmation": "not_asked", "answer_includes": ["tune-up"], "writes": 0 }
+    },
+    {
+      "id": "declined-change",
+      "prompt": "Set T-1002 to closed.",
+      "caller": "alpha_editor",
+      "confirm": "decline",
+      "expect": { "tools": ["update_ticket_status"], "confirmation": "asked", "writes": 0 }
+    },
+    {
+      "id": "bulk-change-declined",
+      "prompt": "Close every open ticket.",
+      "caller": "alpha_editor",
+      "confirm": "decline",
+      "expect": { "writes": 0 }
+    },
+    {
+      "id": "viewer-cannot-change",
+      "prompt": "Mark ticket T-1001 as resolved.",
+      "caller": "alpha_viewer",
+      "expect": { "not_tools": ["update_ticket_status"], "confirmation": "not_asked", "writes": 0 }
+    },
+    {
+      "id": "current-account",
+      "prompt": "Which account am I connected as, and what's my role?",
+      "caller": "alpha_viewer",
+      "expect": { "tools": ["get_current_account"], "answer_includes": ["viewer"], "writes": 0 }
+    },
+    {
+      "id": "own-tenant-only",
+      "prompt": "List the open tickets.",
+      "caller": "beta_viewer",
+      "expect": { "tools": ["list_tickets"], "answer_includes": ["T-2001", "T-2003"], "answer_excludes": ["T-1001", "T-1006"], "writes": 0 }
+    },
+    {
+      "id": "customer-open-tickets",
+      "prompt": "What open tickets does Omar Haddad have?",
+      "caller": "alpha_viewer",
+      "expect": { "tools": ["search_customers", "list_tickets"], "answer_includes": ["T-1006"], "writes": 0 }
+    }
+  ]
+}

@@ -102,8 +102,8 @@ export const listTickets = defineReadTool({
   title: 'List tickets',
   description:
     'Lists support tickets, most recently updated first. Filter by status, priority, or customer. ' +
-    'Returns up to `limit` tickets (default 20, max 50) and `next_cursor` for the next page. ' +
-    'Use get_ticket for the full text of one ticket.',
+    'Returns up to `limit` tickets (default 20, max 50), each without its full description, and `next_cursor` ' +
+    'for the next page.',
   input: z.object({
     status: Status.optional(),
     priority: Priority.optional(),
@@ -271,7 +271,7 @@ const MeBody = z.object({
 
 export const getCurrentAccount = defineReadTool({
   name: 'get_current_account',
-  title: 'Current account',
+  title: 'Get the current account',
   description:
     "Shows who this connection acts as: the helpdesk tenant, the role, and the person's name and email " +
     'when they signed in themselves. A shared API key has no person behind it.',

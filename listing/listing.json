@@ -1,0 +1,58 @@
+{
+  "$comment": "What the Claude and ChatGPT directories show for one deployment. Replace every example.com value and the logo before you submit. `npm run listing` checks the limits and builds dist/listing/.",
+  "server_url": "https://mcp.example.com/mcp",
+  "client_mode": "cimd",
+  "cases": "../evals/helpdesk.json",
+  "plugin": {
+    "name": "helpdesk-demo",
+    "version": "0.1.0",
+    "description": "Read tickets, customers and ticket counts in your helpdesk account, and change a ticket's status after you confirm.",
+    "author": { "name": "Example Helpdesk Inc.", "email": "support@example.com", "url": "https://example.com" },
+    "homepage": "https://example.com",
+    "keywords": ["helpdesk", "support", "tickets", "customers"]
+  },
+  "chatgpt": {
+    "interface": {
+      "displayName": "Helpdesk Demo",
+      "shortDescription": "Read tickets and customers",
+      "longDescription": "Ask about the tickets and customers in your helpdesk account. Find open or urgent tickets, read one ticket, look up a customer and their plan, and count tickets by status over a date range. Support agents can also change a ticket's status: the exact change is shown first, and nothing is saved until you confirm it. You sign in with your own helpdesk account, and the plugin sees only what that account can see. It can't delete anything, send messages to customers, or read fields your helpdesk keeps internal.",
+      "developerName": "Example Helpdesk Inc.",
+      "category": "Productivity",
+      "capabilities": ["Read tickets", "Look up customers", "Count tickets", "Change a ticket status after you confirm"],
+      "websiteURL": "https://example.com",
+      "supportURL": "https://example.com/support",
+      "privacyPolicyURL": "https://example.com/privacy",
+      "termsOfServiceURL": "https://example.com/terms",
+      "defaultPrompt": ["Which urgent tickets are open?", "Summarize ticket T-1007.", "How many tickets came in this month?"],
+      "brandColor": "#0F766E",
+      "composerIcon": "./assets/logo.svg",
+      "logo": "./assets/logo.svg"
+    },
+    "review": {
+      "demo_recording_url": "https://example.com/review/helpdesk-demo",
+      "commerce": false,
+      "commerce_description": "This plugin doesn't sell anything or take payments."
+    },
+    "publication": {
+      "countries": ["US"],
+      "release_notes": "First release: read tickets, customers and ticket counts, and change a ticket's status after you confirm."
+    }
+  },
+  "claude": {
+    "name": "Helpdesk Demo",
+    "tagline": "Read tickets and customers in your helpdesk account, and change a ticket's status after you confirm.",
+    "description": "Connects Claude to your helpdesk account. Claude can find open or urgent tickets, read a ticket, look up a customer and their plan, and count tickets by status. Support agents can change a ticket's status, and Claude shows the exact change and waits for you to confirm it. You sign in with your own helpdesk account, so Claude sees only what that account can see.",
+    "slug": "helpdesk-demo",
+    "categories": ["Pick 1 to 5 in the portal"],
+    "documentation_url": "https://example.com/docs/claude",
+    "privacy_policy_url": "https://example.com/privacy",
+    "support_contact": "support@example.com",
+    "company_name": "Example Helpdesk Inc.",
+    "company_url": "https://example.com",
+    "review_contact": "reviews@example.com",
+    "use_cases": "Support agents and team leads check queues, read tickets, look up customers and count tickets without leaving Claude. Support agents can change a ticket's status after confirming.",
+    "prerequisites": "A helpdesk account. Viewers can read. Support agents can also change a ticket's status.",
+    "reads_or_writes": "Reads, and changes one field (a ticket's status) after the user confirms each change.",
+    "data_source": "The company's own API."
+  }
+}

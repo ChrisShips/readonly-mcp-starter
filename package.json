@@ -16,7 +16,8 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "new-key": "node scripts/new-key.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "listing": "node scripts/listing.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0F766E"/>
+  <path fill="#FFFFFF" d="M112 160h288a16 16 0 0 1 16 16v40a40 40 0 0 0 0 80v40a16 16 0 0 1-16 16H112a16 16 0 0 1-16-16v-40a40 40 0 0 0 0-80v-40a16 16 0 0 1 16-16z"/>
+  <path fill="#0F766E" d="M176 232h160v16H176zM176 264h112v16H176z"/>
+</svg>
