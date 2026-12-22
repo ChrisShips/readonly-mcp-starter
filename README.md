@@ -5,6 +5,12 @@ business system, read-only by default. It comes with a worked example that
 connects to a made-up multi-tenant helpdesk. Six tools read from it, and one
 changes a ticket only after a person confirms the exact change.
 
+![Claude looks up a ticket, ignores an instruction planted in another one, and stops for a yes before it changes anything](docs/demo.gif)
+
+This is a real Claude Code session on the example. The captions, highlights
+and the two cards were added afterwards. The waits are shortened, and the
+startup banner and a few of Claude Code's own hints are cut.
+
 It runs on Cloudflare Workers over Streamable HTTP, and locally over stdio for
 Claude Code and Claude Desktop. It's built on the official MCP TypeScript SDK
 v2 and the 2026-07-28 revision of the protocol, and it still serves 2025-era
